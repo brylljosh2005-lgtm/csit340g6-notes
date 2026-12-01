@@ -7,7 +7,8 @@ const API_URL = import.meta.env.VITE_API_URL
 function Notes() {
   const { largeText, setLargeText } = useContext(SettingsContext)
   const [notes, setNotes] = useState([])
-
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState('')
 
   const [form, setForm] = useState(() => {
     const savedDraft = localStorage.getItem('draft')
@@ -17,11 +18,24 @@ function Notes() {
   const titleRef = useRef(null)
 
   useEffect(() => {
-  fetch(`${API_URL}/notes`)
-    .then((res) => res.json())
-    .then((data) => setNotes(data))
-    .catch((err) => console.error('Failed to fetch notes:', err))
-}, [])
+    fetch(`${API_URL}/notes`)
+      .then((res) => {
+        if (!res.ok) {
+          throw new Error('Failed to load notes.')
+        }
+        return res.json()
+      })
+      .then((data) => {
+        setError('')
+        setNotes(data)
+      })
+      .catch((err) => {
+        setError(err.message || 'Failed to load notes.')
+      })
+      .finally(() => {
+        setIsLoading(false)
+      })
+  }, [])
 
   useEffect(() => {
     const id = setTimeout(() => {
@@ -43,49 +57,59 @@ function Notes() {
   }, [])
 
   const handleSubmit = useCallback(
-  async (e) => {
-    e.preventDefault()
+    async (e) => {
+      e.preventDefault()
 
-    const trimmedTitle = form.title.trim()
-    const trimmedBody = form.body.trim()
+      const trimmedTitle = form.title.trim()
+      const trimmedBody = form.body.trim()
 
-    if (!trimmedTitle || !trimmedBody) {
-      return
-    }
+      if (!trimmedTitle || !trimmedBody) {
+        return
+      }
 
-    const response = await fetch(`${API_URL}/notes`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title: trimmedTitle, body: trimmedBody }),
-    })
+      setError('')
 
-    if (!response.ok) {
-      const errData = await response.json().catch(() => ({}))
-      console.error('Failed to create note:', errData.error || response.statusText)
-      return
-    }
+      try {
+        const response = await fetch(`${API_URL}/notes`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title: trimmedTitle, body: trimmedBody }),
+        })
 
-    const createdNote = await response.json()
-    setNotes((prevNotes) => [...prevNotes, createdNote])
-    setForm({ title: '', body: '' })
-    titleRef.current?.focus()
-  },
-  [form.title, form.body]
-)
+        if (!response.ok) {
+          const errData = await response.json().catch(() => ({}))
+          throw new Error(errData.error || 'Failed to create note.')
+        }
+
+        const createdNote = await response.json()
+        setNotes((prevNotes) => [...prevNotes, createdNote])
+        setForm({ title: '', body: '' })
+        titleRef.current?.focus()
+      } catch (err) {
+        setError(err.message || 'Failed to create note.')
+      }
+    },
+    [form.title, form.body]
+  )
 
   const handleDelete = useCallback(async (id) => {
-  const response = await fetch(`${API_URL}/notes/${id}`, {
-    method: 'DELETE',
-  })
+    setError('')
 
-  if (!response.ok) {
-    const errData = await response.json().catch(() => ({}))
-    console.error('Failed to delete note:', errData.error || response.statusText)
-    return
-  }
+    try {
+      const response = await fetch(`${API_URL}/notes/${id}`, {
+        method: 'DELETE',
+      })
 
-  setNotes((prevNotes) => prevNotes.filter((note) => note.id !== id))
-}, [])
+      if (!response.ok) {
+        const errData = await response.json().catch(() => ({}))
+        throw new Error(errData.error || 'Failed to delete note.')
+      }
+
+      setNotes((prevNotes) => prevNotes.filter((note) => note.id !== id))
+    } catch (err) {
+      setError(err.message || 'Failed to delete note.')
+    }
+  }, [])
 
   const filteredNotes = useMemo(
     () =>
@@ -157,6 +181,14 @@ function Notes() {
       <section className="px-12 py-11">
         <h2 className="mb-6 text-3xl">All notes</h2>
 
+        {error && (
+          <p className="mb-4 text-base text-[#b83f45]">{error}</p>
+        )}
+
+        {isLoading && (
+          <p className="mb-4 text-base text-[#949494]">Loading notes...</p>
+        )}
+
         <ul className="grid grid-cols-3 items-start gap-5">
           {filteredNotes.map((note) => (
             <li
@@ -175,7 +207,7 @@ function Notes() {
           ))}
         </ul>
 
-        {filteredNotes.length === 0 && (
+        {!isLoading && filteredNotes.length === 0 && (
           <p className="text-lg text-[#949494]">No notes found</p>
         )}
       </section>
