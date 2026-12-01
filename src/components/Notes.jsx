@@ -2,25 +2,12 @@ import { useState, useEffect, useRef, useContext, useMemo, useCallback } from 'r
 import NoteCard from './NoteCard.jsx'
 import { SettingsContext } from '../SettingsContext.js'
 
-const startingNotes = [
-  {
-    id: '1',
-    title: 'Review map and filter',
-    body: 'Redo the TodoMVC steps without looking at the guide.',
-  },
-  {
-    id: '2',
-    title: 'Prepare for the quiz',
-    body: 'Practice writing one handler for many inputs.',
-  },
-]
+const API_URL = import.meta.env.VITE_API_URL
 
 function Notes() {
   const { largeText, setLargeText } = useContext(SettingsContext)
-  const [notes, setNotes] = useState(() => {
-    const saved = localStorage.getItem('notes')
-    return saved ? JSON.parse(saved) : startingNotes
-  })
+  const [notes, setNotes] = useState([])
+
 
   const [form, setForm] = useState(() => {
     const savedDraft = localStorage.getItem('draft')
@@ -30,8 +17,11 @@ function Notes() {
   const titleRef = useRef(null)
 
   useEffect(() => {
-    localStorage.setItem('notes', JSON.stringify(notes))
-  }, [notes])
+  fetch(`${API_URL}/notes`)
+    .then((res) => res.json())
+    .then((data) => setNotes(data))
+    .catch((err) => console.error('Failed to fetch notes:', err))
+}, [])
 
   useEffect(() => {
     const id = setTimeout(() => {
