@@ -43,28 +43,35 @@ function Notes() {
   }, [])
 
   const handleSubmit = useCallback(
-    (e) => {
-      e.preventDefault()
+  async (e) => {
+    e.preventDefault()
 
-      const trimmedTitle = form.title.trim()
-      const trimmedBody = form.body.trim()
+    const trimmedTitle = form.title.trim()
+    const trimmedBody = form.body.trim()
 
-      if (!trimmedTitle || !trimmedBody) {
-        return
-      }
+    if (!trimmedTitle || !trimmedBody) {
+      return
+    }
 
-      const newNote = {
-        id: Date.now().toString(),
-        title: trimmedTitle,
-        body: trimmedBody,
-      }
+    const response = await fetch(`${API_URL}/notes`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: trimmedTitle, body: trimmedBody }),
+    })
 
-      setNotes((prevNotes) => [...prevNotes, newNote])
-      setForm({ title: '', body: '' })
-      titleRef.current?.focus()
-    },
-    [form.title, form.body]
-  )
+    if (!response.ok) {
+      const errData = await response.json().catch(() => ({}))
+      console.error('Failed to create note:', errData.error || response.statusText)
+      return
+    }
+
+    const createdNote = await response.json()
+    setNotes((prevNotes) => [...prevNotes, createdNote])
+    setForm({ title: '', body: '' })
+    titleRef.current?.focus()
+  },
+  [form.title, form.body]
+)
 
   const handleDelete = useCallback((id) => {
     setNotes((prevNotes) => prevNotes.filter((note) => note.id !== id))
