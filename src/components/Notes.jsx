@@ -73,9 +73,19 @@ function Notes() {
   [form.title, form.body]
 )
 
-  const handleDelete = useCallback((id) => {
-    setNotes((prevNotes) => prevNotes.filter((note) => note.id !== id))
-  }, [])
+  const handleDelete = useCallback(async (id) => {
+  const response = await fetch(`${API_URL}/notes/${id}`, {
+    method: 'DELETE',
+  })
+
+  if (!response.ok) {
+    const errData = await response.json().catch(() => ({}))
+    console.error('Failed to delete note:', errData.error || response.statusText)
+    return
+  }
+
+  setNotes((prevNotes) => prevNotes.filter((note) => note.id !== id))
+}, [])
 
   const filteredNotes = useMemo(
     () =>

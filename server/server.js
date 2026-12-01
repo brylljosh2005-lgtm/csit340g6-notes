@@ -39,6 +39,26 @@ app.post('/notes', async (req, res) => {
   res.status(201).json(data)
 })
 
+app.delete('/notes/:id', async (req, res) => {
+  const { id } = req.params
+
+  const { data, error } = await supabase
+    .from('notes')
+    .delete()
+    .eq('id', id)
+    .select()
+
+  if (error) {
+    return res.status(500).json({ error: error.message })
+  }
+
+  if (!data || data.length === 0) {
+    return res.status(404).json({ error: 'Note not found.' })
+  }
+
+  res.status(200).json({ deleted: data[0] })
+})
+
 app.listen(3000, (error) => {
   if (error) throw error
   console.log('Server running at http://localhost:3000')
